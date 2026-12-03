@@ -5,13 +5,16 @@ import { CamposFormulario } from './CamposFormulario';
 import { SelectorHorarios } from './SelectorHorarios';
 import { MensajeAlerta } from './MensajeAlerta';
 
+const AVISO_ABONO_ROJO =
+  'VUELVA A ESTA PESTAÑA PARA CONFIRMAR LA CITA DESPUÉS DE REALIZAR EL ABONO, DE LO CONTRARIO NO SE AGENDARÁ LA CITA';
+
 export function FormularioProfesional() {
   const { slug } = useParams();
   const [loading, setLoading] = useState(true);
   const [profesional, setProfesional] = useState(null);
   const [horariosDisponibles, setHorariosDisponibles] = useState([]);
   const [slotSeleccionado, setSlotSeleccionado] = useState('');
-  
+
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -19,9 +22,9 @@ export function FormularioProfesional() {
   const [modalidadSeleccionada, setModalidadSeleccionada] = useState('');
   const [comunaSeleccionada, setComunaSeleccionada] = useState('');
   const [direccionCliente, setDireccionCliente] = useState('');
-  
-  const [pasoPago, setPasoPago] = useState(false); 
-  const [pagoIniciado, setPagoIniciado] = useState(false); 
+
+  const [pasoPago, setPasoPago] = useState(false);
+  const [pagoIniciado, setPagoIniciado] = useState(false);
   const [reservaExitosa, setReservaExitosa] = useState(false);
   const [mensajeAlerta, setMensajeAlerta] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -148,7 +151,7 @@ export function FormularioProfesional() {
     setMensajeAlerta('');
     if (profesional.requiere_abono && profesional.mp_payment_link) {
       setPasoPago(true);
-      setPagoIniciado(false); 
+      setPagoIniciado(false);
     } else {
       const exito = await ejecutarReserva();
       if (exito) setReservaExitosa(true);
@@ -164,20 +167,25 @@ export function FormularioProfesional() {
       const startDateObj = new Date(startDateTimeIso);
       const endDateObj = new Date(startDateObj.getTime() + 30 * 60000);
 
-      const { error: rpcError } = await supabase.rpc('crear_reserva_publica', {
-        p_professional_id: profesional.id,
-        p_nombre: nombre.trim(),
-        p_email: email.trim(),
-        p_telefono: telefono.trim(),
-        p_start_time: startDateObj.toISOString(),
-        p_end_time: endDateObj.toISOString(),
-        p_modalidad: modalidadSeleccionada,
-        p_comuna: modalidadSeleccionada === 'domicilio' ? comunaSeleccionada : null,
-        p_direccion: modalidadSeleccionada === 'domicilio' ? direccionCliente.trim() : null,
-        p_servicio: servicioSeleccionado
-      });
+      const notasPaciente = `Paciente: ${nombre.trim()} | Tel: ${telefono.trim()} | Email: ${email.trim()}`;
 
-      if (rpcError) throw rpcError;
+      const { error: insertError } = await supabase
+        .from('appointments')
+        .insert([
+          {
+            professional_id: profesional.id,
+            start_time: startDateObj.toISOString(),
+            end_time: endDateObj.toISOString(),
+            modalidad: modalidadSeleccionada,
+            comuna: modalidadSeleccionada === 'domicilio' ? comunaSeleccionada : null,
+            direccion: modalidadSeleccionada === 'domicilio' ? direccionCliente.trim() : null,
+            servicio: servicioSeleccionado,
+            notas: notasPaciente,
+            status: 'pending'
+          }
+        ]);
+
+      if (insertError) throw insertError;
       setSubmitting(false);
       return true;
     } catch (error) {
@@ -189,7 +197,7 @@ export function FormularioProfesional() {
   };
 
   const handlePagarMercadoPago = () => {
-    setPagoIniciado(true); 
+    setPagoIniciado(true);
     window.open(profesional.mp_payment_link, '_blank');
   };
 
@@ -203,10 +211,10 @@ export function FormularioProfesional() {
     const [h, m] = startTime.split(':');
     const horaLegible = `${h}:${m}`;
     const telefonoRaw = profesional.phone || '56949819428';
-    const telefonoClinica = String(telefonoRaw).replace(/\D/g, ''); 
-    
+    const telefonoClinica = String(telefonoRaw).replace(/\D/g, '');
+
     const textoMensaje = encodeURIComponent(
-      `Hola ${profesional.full_name || 'Clínica'}, acabo de realizar la reserva para mi cita de ${servicioSeleccionado} (${modalidadSeleccionada}${modalidadSeleccionada === 'domicilio' ? ` en ${comunaSeleccionada}, ${direccionCliente}` : ''}) agendada el día ${slotDate} a las ${horaLegible}. Mi nombre es ${nombre}.`
+      `Hola ${profesional.full_name || 'Clínica'}, acabo de realizar la reserva (estado: pendiente) para mi cita de ${servicioSeleccionado} (${modalidadSeleccionada}${modalidadSeleccionada === 'domicilio' ? ` en ${comunaSeleccionada}, ${direccionCliente}` : ''}) agendada el día ${slotDate} a las ${horaLegible}. Mi nombre es ${nombre}.`
     );
 
     window.open(`https://wa.me/${telefonoClinica}?text=${textoMensaje}`, '_blank');
@@ -244,30 +252,29 @@ export function FormularioProfesional() {
   const [slotDate] = slotSeleccionado ? slotSeleccionado.split('|') : ['', ''];
 
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)', 
-      display: 'flex', 
-      justifyContent: 'center', 
-      alignItems: 'center', 
+    <div style={{
+      minHeight: '100vh',
+      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
       padding: '32px 16px',
       fontFamily: 'system-ui, -apple-system, sans-serif',
       boxSizing: 'border-box'
     }}>
-      <div style={{ 
-        width: '100%', 
-        maxWidth: '760px', 
-        background: '#ffffff', 
-        borderRadius: '32px', 
+      <div style={{
+        width: '100%',
+        maxWidth: '760px',
+        background: '#ffffff',
+        borderRadius: '32px',
         boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.12), 0 4px 6px -4px rgba(15, 23, 42, 0.04)',
         overflow: 'hidden',
         border: '1px solid rgba(226, 232, 240, 0.8)',
         boxSizing: 'border-box'
       }}>
-        {/* Cabecera Premium Estilo SaaS */}
-        <div style={{ 
-          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', 
-          padding: '40px 24px', 
+        <div style={{
+          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+          padding: '40px 24px',
           color: '#ffffff',
           textAlign: 'center',
           display: 'flex',
@@ -302,14 +309,14 @@ export function FormularioProfesional() {
           </div>
 
           <div style={{ width: '100%', boxSizing: 'border-box' }}>
-            <span style={{ 
-              display: 'inline-block', 
-              background: 'rgba(255, 255, 255, 0.2)', 
+            <span style={{
+              display: 'inline-block',
+              background: 'rgba(255, 255, 255, 0.2)',
               backdropFilter: 'blur(4px)',
-              padding: '6px 16px', 
-              borderRadius: '20px', 
-              fontSize: '11px', 
-              fontWeight: '800', 
+              padding: '6px 16px',
+              borderRadius: '20px',
+              fontSize: '11px',
+              fontWeight: '800',
               letterSpacing: '1px',
               marginBottom: '10px',
               textTransform: 'uppercase'
@@ -317,7 +324,7 @@ export function FormularioProfesional() {
               {profesional.clinic_name || 'Centro Podológico'}
             </span>
             <h1 style={{ fontSize: '26px', fontWeight: '800', margin: '0 0 6px', letterSpacing: '-0.025em', wordBreak: 'break-word' }}>
-              {reservaExitosa ? '¡Cita Reservada con Éxito!' : pasoPago ? 'Confirmación de Abono' : 'Reserva tu Cita Profesional'}
+              {reservaExitosa ? '¡Cita Registrada como Pendiente!' : pasoPago ? 'Confirmación de Abono' : 'Reserva tu Cita Profesional'}
             </h1>
             <p style={{ fontSize: '14px', opacity: 0.9, margin: 0, fontWeight: '400', wordBreak: 'break-word' }}>
               Atención especializada con <strong style={{ fontWeight: '600' }}>{profesional.full_name || slug}</strong>
@@ -325,10 +332,9 @@ export function FormularioProfesional() {
           </div>
         </div>
 
-        {/* Contenido principal */}
         <div style={{ padding: '36px 32px', boxSizing: 'border-box' }}>
           <MensajeAlerta mensaje={mensajeAlerta} />
-          
+
           {reservaExitosa ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', textAlign: 'center' }}>
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '20px', padding: '28px 20px' }}>
@@ -336,7 +342,7 @@ export function FormularioProfesional() {
                   ✓
                 </div>
                 <h3 style={{ margin: '0 0 6px', fontSize: '20px', color: '#166534', fontWeight: '800' }}>
-                  ¡Reserva Registrada Exitosamente!
+                  ¡Reserva Registrada como Pendiente!
                 </h3>
                 <p style={{ margin: 0, fontSize: '14px', color: '#15803d' }}>
                   Hemos registrado tus datos correctamente. Aquí tienes el resumen de tu atención:
@@ -370,15 +376,23 @@ export function FormularioProfesional() {
                   </div>
                 </div>
 
-                <div style={{ fontSize: '13px' }}>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>MODALIDAD Y UBICACIÓN</span>
-                  <strong style={{ color: '#1e293b', fontSize: '14px', wordBreak: 'break-word' }}>
-                    {modalidadSeleccionada === 'presencial' ? (
-                      `🏥 Presencial — ${profesional.direccion_consulta || 'En consulta'}`
-                    ) : (
-                      `🏠 A Domicilio — Comuna: ${comunaSeleccionada} (${direccionCliente})`
-                    )}
-                  </strong>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '13px' }}>
+                  <div style={{ flex: '1 1 180px' }}>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>MODALIDAD Y UBICACIÓN</span>
+                    <strong style={{ color: '#1e293b', fontSize: '14px', wordBreak: 'break-word' }}>
+                      {modalidadSeleccionada === 'presencial' ? (
+                        `🏥 Presencial — ${profesional.direccion_consulta || 'En consulta'}`
+                      ) : (
+                        `🏠 A Domicilio — Comuna: ${comunaSeleccionada} (${direccionCliente})`
+                      )}
+                    </strong>
+                  </div>
+                  <div style={{ flex: '1 1 180px' }}>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>ESTADO</span>
+                    <strong style={{ color: '#b45309', fontSize: '14px', textTransform: 'uppercase' }}>
+                      PENDIENTE
+                    </strong>
+                  </div>
                 </div>
               </div>
 
@@ -404,8 +418,6 @@ export function FormularioProfesional() {
             </div>
           ) : !pasoPago ? (
             <form onSubmit={handleContinuar} style={{ display: 'flex', flexDirection: 'column', gap: '26px', boxSizing: 'border-box' }}>
-              
-              {/* Sección Servicios con estilo tarjeta */}
               {serviciosList.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <label style={{ fontSize: '14px', fontWeight: '750', color: '#1e293b' }}>
@@ -444,7 +456,6 @@ export function FormularioProfesional() {
                 </div>
               )}
 
-              {/* Sección Modalidad de Atención */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <label style={{ fontSize: '14px', fontWeight: '750', color: '#1e293b' }}>
                   🏥 Modalidad de atención:
@@ -495,7 +506,6 @@ export function FormularioProfesional() {
                 </div>
               </div>
 
-              {/* Mapa si es presencial */}
               {modalidadSeleccionada === 'presencial' && profesional.direccion_consulta && (
                 <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '18px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px', boxSizing: 'border-box' }}>
                   <p style={{ fontSize: '13px', color: '#1e293b', margin: 0, fontWeight: '750', wordBreak: 'break-word', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -515,7 +525,6 @@ export function FormularioProfesional() {
                 </div>
               )}
 
-              {/* Datos domicilio */}
               {modalidadSeleccionada === 'domicilio' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', background: '#f8fafc', padding: '18px', borderRadius: '18px', border: '1px solid #e2e8f0', boxSizing: 'border-box' }}>
                   {comunasCobertura.length > 0 && (
@@ -569,51 +578,48 @@ export function FormularioProfesional() {
                 </div>
               )}
 
-              {/* Datos del Paciente */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', background: '#f8fafc', padding: '20px', borderRadius: '20px', border: '1px solid #e2e8f0' }}>
                 <p style={{ margin: 0, fontSize: '14px', fontWeight: '800', color: '#1e293b' }}>
                   👤 Tus datos de contacto
                 </p>
-                <CamposFormulario 
-                  label="Nombre completo" 
-                  type="text" 
-                  value={nombre} 
-                  onChange={(e) => setNombre(e.target.value)} 
-                  placeholder="Ej. María González" 
+                <CamposFormulario
+                  label="Nombre completo"
+                  type="text"
+                  value={nombre}
+                  onChange={(e) => setNombre(e.target.value)}
+                  placeholder="Ej. María González"
                 />
-                
+
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', boxSizing: 'border-box' }}>
                   <div style={{ flex: '1 1 220px', boxSizing: 'border-box' }}>
-                    <CamposFormulario 
-                      label="Correo electrónico" 
-                      type="email" 
-                      value={email} 
-                      onChange={(e) => setEmail(e.target.value)} 
-                      placeholder="correo@ejemplo.com" 
+                    <CamposFormulario
+                      label="Correo electrónico"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="correo@ejemplo.com"
                     />
                   </div>
                   <div style={{ flex: '1 1 220px', boxSizing: 'border-box' }}>
-                    <CamposFormulario 
-                      label="Teléfono" 
-                      type="tel" 
-                      value={telefono} 
-                      onChange={(e) => setTelefono(e.target.value)} 
-                      placeholder="+569..." 
+                    <CamposFormulario
+                      label="Teléfono"
+                      type="tel"
+                      value={telefono}
+                      onChange={(e) => setTelefono(e.target.value)}
+                      placeholder="+569..."
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Selector de Horarios */}
               <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '20px', border: '1px solid #e2e8f0' }}>
-                <SelectorHorarios 
-                  slotSeleccionado={slotSeleccionado} 
-                  onChange={setSlotSeleccionado} 
-                  horariosDisponibles={horariosDisponibles} 
+                <SelectorHorarios
+                  slotSeleccionado={slotSeleccionado}
+                  onChange={setSlotSeleccionado}
+                  horariosDisponibles={horariosDisponibles}
                 />
               </div>
 
-              {/* Recomendaciones */}
               {instruccionesList.length > 0 && (
                 <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '18px', padding: '18px 22px', boxSizing: 'border-box' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
@@ -633,9 +639,8 @@ export function FormularioProfesional() {
                 </div>
               )}
 
-              {/* Botón de envío principal */}
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={submitting}
                 style={{
                   width: '100%',
@@ -659,21 +664,19 @@ export function FormularioProfesional() {
             </form>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              
-              {/* Tarjeta Destacada de Monto */}
-              <div style={{ 
-                background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)', 
-                border: '2px solid #bae6fd', 
-                borderRadius: '20px', 
-                padding: '24px 20px', 
+              <div style={{
+                background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
+                border: '2px solid #bae6fd',
+                borderRadius: '20px',
+                padding: '24px 20px',
                 textAlign: 'center',
                 boxShadow: '0 4px 12px rgba(2, 132, 199, 0.08)'
               }}>
-                <span style={{ 
-                  fontSize: '12px', 
-                  fontWeight: '800', 
-                  color: '#0369a1', 
-                  textTransform: 'uppercase', 
+                <span style={{
+                  fontSize: '12px',
+                  fontWeight: '800',
+                  color: '#0369a1',
+                  textTransform: 'uppercase',
                   letterSpacing: '1px',
                   display: 'inline-block',
                   marginBottom: '6px'
@@ -688,12 +691,32 @@ export function FormularioProfesional() {
                 </p>
               </div>
 
-              {/* Pasos a seguir */}
-              <div style={{ 
-                background: '#ffffff', 
-                border: '1px solid #cbd5e1', 
-                borderRadius: '20px', 
-                padding: '22px 20px', 
+              <div style={{
+                background: '#fef2f2',
+                border: '2px solid #f87171',
+                borderRadius: '16px',
+                padding: '16px 18px',
+                textAlign: 'center',
+                boxSizing: 'border-box'
+              }}>
+                <p style={{
+                  margin: 0,
+                  color: '#dc2626',
+                  fontSize: '13px',
+                  fontWeight: '900',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.03em',
+                  lineHeight: '1.45'
+                }}>
+                  {AVISO_ABONO_ROJO}
+                </p>
+              </div>
+
+              <div style={{
+                background: '#ffffff',
+                border: '1px solid #cbd5e1',
+                borderRadius: '20px',
+                padding: '22px 20px',
                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -704,19 +727,17 @@ export function FormularioProfesional() {
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  
-                  {/* Paso 1 */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{ 
-                      width: '28px', 
-                      height: '28px', 
-                      borderRadius: '50%', 
-                      background: '#0284c7', 
-                      color: '#ffffff', 
-                      fontWeight: '800', 
-                      fontSize: '13px', 
-                      display: 'flex', 
-                      alignItems: 'center', 
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: '#0284c7',
+                      color: '#ffffff',
+                      fontWeight: '800',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0
                     }}>
@@ -727,18 +748,17 @@ export function FormularioProfesional() {
                     </div>
                   </div>
 
-                  {/* Paso 2 */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{ 
-                      width: '28px', 
-                      height: '28px', 
-                      borderRadius: '50%', 
-                      background: '#0284c7', 
-                      color: '#ffffff', 
-                      fontWeight: '800', 
-                      fontSize: '13px', 
-                      display: 'flex', 
-                      alignItems: 'center', 
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: '#0284c7',
+                      color: '#ffffff',
+                      fontWeight: '800',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0
                     }}>
@@ -749,18 +769,17 @@ export function FormularioProfesional() {
                     </div>
                   </div>
 
-                  {/* Paso 3 */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{ 
-                      width: '28px', 
-                      height: '28px', 
-                      borderRadius: '50%', 
-                      background: '#0284c7', 
-                      color: '#ffffff', 
-                      fontWeight: '800', 
-                      fontSize: '13px', 
-                      display: 'flex', 
-                      alignItems: 'center', 
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: '#0284c7',
+                      color: '#ffffff',
+                      fontWeight: '800',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0
                     }}>
@@ -770,11 +789,9 @@ export function FormularioProfesional() {
                       Regresa a esta ventana y presiona <strong style={{ color: '#16a34a', fontWeight: '800' }}>Enviar comprobante por WhatsApp</strong> para finalizar.
                     </div>
                   </div>
-
                 </div>
               </div>
 
-              {/* Botón Principal de Mercado Pago */}
               <button
                 type="button"
                 onClick={handlePagarMercadoPago}
@@ -796,28 +813,39 @@ export function FormularioProfesional() {
                   transition: 'transform 0.1s ease'
                 }}
               >
-                <span style={{ fontSize: '20px' }}>💳</span> 
+                <span style={{ fontSize: '20px' }}>💳</span>
                 <span>Pagar Abono en Mercado Pago</span>
               </button>
 
-              {/* Acción posterior al inicio del pago */}
               {pagoIniciado && (
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  gap: '14px', 
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px',
                   background: '#f0fdf4',
-                  border: '2px solid #86efac', 
-                  padding: '20px', 
+                  border: '2px solid #86efac',
+                  padding: '20px',
                   borderRadius: '20px',
                   boxSizing: 'border-box'
                 }}>
+                  <p style={{
+                    margin: 0,
+                    color: '#dc2626',
+                    fontSize: '12px',
+                    fontWeight: '900',
+                    textTransform: 'uppercase',
+                    textAlign: 'center',
+                    lineHeight: '1.4'
+                  }}>
+                    {AVISO_ABONO_ROJO}
+                  </p>
+
                   <div style={{ textAlign: 'center' }}>
                     <p style={{ fontSize: '14px', color: '#14532d', fontWeight: '800', margin: '0 0 4px' }}>
                       ¿Ya realizaste tu pago en Mercado Pago?
                     </p>
                     <p style={{ fontSize: '12px', color: '#166534', margin: 0 }}>
-                      Presiona el botón de abajo para notificar y confirmar tu hora en la agenda.
+                      Presiona el botón de abajo para notificar y dejar tu cita pendiente de validación.
                     </p>
                   </div>
 
@@ -844,15 +872,14 @@ export function FormularioProfesional() {
                       boxSizing: 'border-box'
                     }}
                   >
-                    <span style={{ fontSize: '18px' }}>💬</span> 
+                    <span style={{ fontSize: '18px' }}>💬</span>
                     <span>{submitting ? 'Registrando cita...' : 'Ya pagué, enviar comprobante por WhatsApp'}</span>
                   </button>
                 </div>
               )}
 
-              {/* Volver */}
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setPasoPago(false)}
                 style={{
                   background: 'none',
@@ -868,7 +895,6 @@ export function FormularioProfesional() {
               >
                 ← Volver a la selección de horarios
               </button>
-
             </div>
           )}
         </div>

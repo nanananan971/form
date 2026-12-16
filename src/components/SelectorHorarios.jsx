@@ -1,18 +1,17 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibles }) {
   const ahora = new Date();
   const [jornada, setJornada] = useState('todos'); // 'todos', 'manana', 'tarde'
 
-  // Filtrar los slots para que no se muestren los que ya pasaron
-  const horariosValidos = horariosDisponibles.filter(slot => {
+  const horariosValidos = horariosDisponibles.filter((slot) => {
+    if (slot.is_booked) return false;
     const [year, month, day] = slot.slot_date.split('-').map(Number);
     const [hours, minutes] = slot.start_time.split(':').map(Number);
     const fechaSlot = new Date(year, month - 1, day, hours, minutes);
     return fechaSlot > ahora;
   });
 
-  // Agrupar por fecha
   const slotsPorFecha = horariosValidos.reduce((acc, slot) => {
     if (!acc[slot.slot_date]) {
       acc[slot.slot_date] = [];
@@ -24,8 +23,13 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
   const fechas = Object.keys(slotsPorFecha);
   const [fechaSeleccionada, setFechaSeleccionada] = useState(fechas[0] || '');
 
-  // Filtrar slots por jornada (Mañana / Tarde)
-  const slotsDelDia = (slotsPorFecha[fechaSeleccionada] || []).filter(slot => {
+  useEffect(() => {
+    if (!fechas.includes(fechaSeleccionada)) {
+      setFechaSeleccionada(fechas[0] || '');
+    }
+  }, [fechas.join(','), fechaSeleccionada]);
+
+  const slotsDelDia = (slotsPorFecha[fechaSeleccionada] || []).filter((slot) => {
     const horaNum = parseInt(slot.start_time.split(':')[0], 10);
     if (jornada === 'manana') return horaNum < 13;
     if (jornada === 'tarde') return horaNum >= 13;
@@ -43,7 +47,6 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', boxSizing: 'border-box' }}>
-      
       {/* SECCIÓN 1: Selección de Fecha */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -60,10 +63,10 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
             No hay horarios disponibles por el momento.
           </div>
         ) : (
-          <div style={{ 
-            display: 'flex', 
-            gap: '10px', 
-            overflowX: 'auto', 
+          <div style={{
+            display: 'flex',
+            gap: '10px',
+            overflowX: 'auto',
             paddingBottom: '10px',
             paddingTop: '2px',
             scrollbarWidth: 'thin',
@@ -75,7 +78,6 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
               const nombreDia = date.toLocaleDateString('es-ES', { weekday: 'short' }).toUpperCase();
               const numeroDia = date.getDate();
               const nombreMes = date.toLocaleDateString('es-ES', { month: 'short' }).toUpperCase();
-              
               const isSelected = fechaSeleccionada === fecha;
 
               return (
@@ -113,13 +115,11 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
       {/* SECCIÓN 2: Filtros de Jornada y Selección de Hora */}
       {fechas.length > 0 && (
         <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '20px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
             <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
               ⏰ Horarios — {formatearFechaLegible(fechaSeleccionada)}
             </span>
 
-            {/* Píldoras de Filtro Mañana / Tarde */}
             <div style={{ display: 'flex', background: '#e2e8f0', padding: '3px', borderRadius: '10px', gap: '2px' }}>
               <button
                 type="button"
@@ -175,15 +175,14 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
             </div>
           </div>
 
-          {/* Grilla de Bloques de Hora */}
           {slotsDelDia.length === 0 ? (
             <p style={{ fontSize: '13px', color: '#64748b', textAlign: 'center', margin: '12px 0' }}>
               No hay horarios disponibles en este bloque.
             </p>
           ) : (
-            <div style={{ 
-              maxHeight: '220px', 
-              overflowY: 'auto', 
+            <div style={{
+              maxHeight: '220px',
+              overflowY: 'auto',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))',
               gap: '10px',
@@ -192,24 +191,21 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
               {slotsDelDia.map((slot, index) => {
                 const valorSlot = `${slot.slot_date}|${slot.start_time}`;
                 const isSelected = slotSeleccionado === valorSlot;
-                const isOcupado = slot.is_booked;
 
                 return (
                   <button
                     key={index}
                     type="button"
-                    disabled={isOcupado}
-                    onClick={() => !isOcupado && onChange(valorSlot)}
+                    onClick={() => onChange(valorSlot)}
                     style={{
                       padding: '10px 8px',
                       borderRadius: '12px',
                       border: isSelected ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                      background: isOcupado ? '#f1f5f9' : isSelected ? '#0284c7' : '#ffffff',
-                      color: isOcupado ? '#94a3b8' : isSelected ? '#ffffff' : '#0f172a',
+                      background: isSelected ? '#0284c7' : '#ffffff',
+                      color: isSelected ? '#ffffff' : '#0f172a',
                       fontSize: '13px',
                       fontWeight: '700',
-                      cursor: isOcupado ? 'not-allowed' : 'pointer',
-                      opacity: isOcupado ? 0.5 : 1,
+                      cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
@@ -220,12 +216,12 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
                     }}
                   >
                     <span>{slot.start_time.slice(0, 5)} hrs</span>
-                    <span style={{ 
-                      fontSize: '10px', 
-                      fontWeight: '600', 
-                      color: isOcupado ? '#ef4444' : isSelected ? '#e0f2fe' : '#10b981' 
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: '600',
+                      color: isSelected ? '#e0f2fe' : '#10b981'
                     }}>
-                      {isOcupado ? 'Ocupado' : 'Disponible'}
+                      Disponible
                     </span>
                   </button>
                 );

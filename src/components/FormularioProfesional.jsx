@@ -42,7 +42,25 @@ export function FormularioProfesional() {
       }
 
       const prof = profData[0];
-      setProfesional(prof);
+
+      // Leer min_booking_hours directamente desde la tabla profiles
+      const { data: profileRow, error: profileError } = await supabase
+        .from('profiles')
+        .select('min_booking_hours')
+        .eq('id', prof.id)
+        .maybeSingle();
+
+      const minBookingHours =
+        !profileError && profileRow && profileRow.min_booking_hours !== null && profileRow.min_booking_hours !== undefined
+          ? Number(profileRow.min_booking_hours)
+          : Number(prof.min_booking_hours ?? 0);
+
+      const profesionalConMargen = {
+        ...prof,
+        min_booking_hours: Math.max(0, minBookingHours),
+      };
+
+      setProfesional(profesionalConMargen);
 
       const mods = prof.modalidades || { presencial: true, domicilio: false };
       if (mods.presencial) setModalidadSeleccionada('presencial');
@@ -56,10 +74,13 @@ export function FormularioProfesional() {
 
       if (!slotError && slotInfo) {
         const availabilityData = slotInfo.availability || [];
-        const apptsData = slotInfo.appointments || [];
+        const apptsData = (slotInfo.appointments || []).filter(
+          (app) => app.status !== 'cancelled' && app.status !== 'cancelado'
+        );
         const slotsGenerados = [];
         const ahora = new Date();
-        const tiempoMinimoPermitido = new Date(ahora.getTime() + 60 * 60 * 1000);
+        const horasMargen = Math.max(0, Number(profesionalConMargen.min_booking_hours ?? 0));
+        const tiempoMinimoPermitido = new Date(ahora.getTime() + horasMargen * 60 * 60 * 1000);
         const DIAS_A_MOSTRAR = 30;
 
         for (let i = 0; i < DIAS_A_MOSTRAR; i++) {
@@ -71,7 +92,7 @@ export function FormularioProfesional() {
           const dayStr = String(fechaObj.getDate()).padStart(2, '0');
           const fechaFormatoSql = `${yearStr}-${monthStr}-${dayStr}`;
 
-          const matchingAvailabilities = availabilityData.filter(a => {
+          const matchingAvailabilities = availabilityData.filter((a) => {
             if (a.day_of_week !== dayOfWeek) return false;
             if (a.is_permanent_schedule) return true;
             if (a.valid_from && fechaFormatoSql < a.valid_from) return false;
@@ -79,7 +100,7 @@ export function FormularioProfesional() {
             return true;
           });
 
-          matchingAvailabilities.forEach(rule => {
+          matchingAvailabilities.forEach((rule) => {
             const [sh, sm] = rule.start_time.split(':').map(Number);
             const [eh, em] = rule.end_time.split(':').map(Number);
             const slotDuration = rule.slot_duration_minutes || 30;
@@ -98,17 +119,25 @@ export function FormularioProfesional() {
               const slotDateObj = new Date(slotDateTimeStr);
               const esMuyPronto = slotDateObj < tiempoMinimoPermitido;
 
-              const estaOcupadoEnDb = apptsData.some(app => {
+              const estaOcupadoEnDb = apptsData.some((app) => {
                 if (!app.start_time) return false;
                 const appDateObj = new Date(app.start_time);
-                return `${appDateObj.getFullYear()}-${String(appDateObj.getMonth() + 1).padStart(2, '0')}-${String(appDateObj.getDate()).padStart(2, '0')}T${String(appDateObj.getHours()).padStart(2, '0')}:${String(appDateObj.getMinutes()).padStart(2, '0')}` === slotDateTimeStr;
+                return (
+                  `${appDateObj.getFullYear()}-${String(appDateObj.getMonth() + 1).padStart(2, '0')}-${String(
+                    appDateObj.getDate()
+                  ).padStart(2, '0')}T${String(appDateObj.getHours()).padStart(2, '0')}:${String(
+                    appDateObj.getMinutes()
+                  ).padStart(2, '0')}` === slotDateTimeStr
+                );
               });
 
-              slotsGenerados.push({
-                slot_date: fechaFormatoSql,
-                start_time: timeStr,
-                is_booked: esMuyPronto || estaOcupadoEnDb
-              });
+              if (!esMuyPronto && !estaOcupadoEnDb) {
+                slotsGenerados.push({
+                  slot_date: fechaFormatoSql,
+                  start_time: timeStr,
+                  is_booked: false,
+                });
+              }
 
               currentMinutes += totalStep;
             }
@@ -181,8 +210,8 @@ export function FormularioProfesional() {
             direccion: modalidadSeleccionada === 'domicilio' ? direccionCliente.trim() : null,
             servicio: servicioSeleccionado,
             notas: notasPaciente,
-            status: 'pending'
-          }
+            status: 'pending',
+          },
         ]);
 
       if (insertError) throw insertError;
@@ -214,7 +243,9 @@ export function FormularioProfesional() {
     const telefonoClinica = String(telefonoRaw).replace(/\D/g, '');
 
     const textoMensaje = encodeURIComponent(
-      `Hola ${profesional.full_name || 'Clínica'}, acabo de realizar la reserva (estado: pendiente) para mi cita de ${servicioSeleccionado} (${modalidadSeleccionada}${modalidadSeleccionada === 'domicilio' ? ` en ${comunaSeleccionada}, ${direccionCliente}` : ''}) agendada el día ${slotDate} a las ${horaLegible}. Mi nombre es ${nombre}.`
+      `Hola ${profesional.full_name || 'Clínica'}, acabo de realizar la reserva (estado: pendiente) para mi cita de ${servicioSeleccionado} (${modalidadSeleccionada}${
+        modalidadSeleccionada === 'domicilio' ? ` en ${comunaSeleccionada}, ${direccionCliente}` : ''
+      }) agendada el día ${slotDate} a las ${horaLegible}. Mi nombre es ${nombre}.`
     );
 
     window.open(`https://wa.me/${telefonoClinica}?text=${textoMensaje}`, '_blank');

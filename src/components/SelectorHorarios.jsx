@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 
 export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibles }) {
   const ahora = new Date();
-  const [jornada, setJornada] = useState('todos'); // 'todos', 'manana', 'tarde'
+  const [jornada, setJornada] = useState('todos');
 
   const horariosValidos = horariosDisponibles.filter((slot) => {
     if (slot.is_booked) return false;
@@ -46,32 +46,41 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', boxSizing: 'border-box' }}>
-      {/* SECCIÓN 1: Selección de Fecha */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', boxSizing: 'border-box' }}>
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <label style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>📅</span> Selecciona un día:
-          </label>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+          <span style={{ fontSize: '12px', fontWeight: '700', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Día
+          </span>
           <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>
-            {fechas.length} días disponibles
+            {fechas.length} {fechas.length === 1 ? 'día disponible' : 'días disponibles'}
           </span>
         </div>
 
         {fechas.length === 0 ? (
-          <div style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '24px', background: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+          <div
+            style={{
+              textAlign: 'center',
+              color: '#64748b',
+              fontSize: '13px',
+              padding: '20px 14px',
+              background: '#ffffff',
+              borderRadius: '12px',
+              border: '1px solid #e2e8f0',
+            }}
+          >
             No hay horarios disponibles por el momento.
           </div>
         ) : (
-          <div style={{
-            display: 'flex',
-            gap: '10px',
-            overflowX: 'auto',
-            paddingBottom: '10px',
-            paddingTop: '2px',
-            scrollbarWidth: 'thin',
-            WebkitOverflowScrolling: 'touch'
-          }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: '8px',
+              overflowX: 'auto',
+              paddingBottom: '6px',
+              WebkitOverflowScrolling: 'touch',
+            }}
+          >
             {fechas.map((fecha) => {
               const [year, month, day] = fecha.split('-').map(Number);
               const date = new Date(year, month - 1, day);
@@ -86,25 +95,24 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
                   type="button"
                   onClick={() => setFechaSeleccionada(fecha)}
                   style={{
-                    minWidth: '78px',
-                    padding: '12px 8px',
-                    borderRadius: '16px',
-                    border: isSelected ? '2px solid #0284c7' : '1px solid #e2e8f0',
-                    background: isSelected ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' : '#ffffff',
-                    color: isSelected ? '#ffffff' : '#334155',
+                    minWidth: '72px',
+                    padding: '10px 8px',
+                    borderRadius: '12px',
+                    border: isSelected ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                    background: isSelected ? 'linear-gradient(180deg, #0369a1 0%, #0284c7 100%)' : '#ffffff',
+                    color: isSelected ? '#ffffff' : '#0f172a',
+                    boxShadow: isSelected ? '0 8px 16px -6px rgba(2, 132, 199, 0.45)' : 'none',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     gap: '2px',
-                    transition: 'all 0.2s ease',
-                    boxShadow: isSelected ? '0 10px 20px -5px rgba(2, 132, 199, 0.4)' : '0 2px 4px rgba(0,0,0,0.02)',
-                    flexShrink: 0
+                    flexShrink: 0,
                   }}
                 >
-                  <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.8px', opacity: isSelected ? 0.9 : 0.6 }}>{nombreDia}</span>
-                  <span style={{ fontSize: '22px', fontWeight: '800', lineHeight: '1.1' }}>{numeroDia}</span>
-                  <span style={{ fontSize: '10px', fontWeight: '700', opacity: isSelected ? 0.9 : 0.5 }}>{nombreMes}</span>
+                  <span style={{ fontSize: '10px', fontWeight: '700', opacity: isSelected ? 0.9 : 0.65 }}>{nombreDia}</span>
+                  <span style={{ fontSize: '19px', fontWeight: '700', lineHeight: '1.15' }}>{numeroDia}</span>
+                  <span style={{ fontSize: '10px', fontWeight: '600', opacity: isSelected ? 0.9 : 0.6 }}>{nombreMes}</span>
                 </button>
               );
             })}
@@ -112,82 +120,64 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
         )}
       </div>
 
-      {/* SECCIÓN 2: Filtros de Jornada y Selección de Hora */}
       {fechas.length > 0 && (
-        <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '20px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+        <div
+          style={{
+            background: '#ffffff',
+            padding: '14px',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
-              ⏰ Horarios — {formatearFechaLegible(fechaSeleccionada)}
+              {formatearFechaLegible(fechaSeleccionada)}
             </span>
 
-            <div style={{ display: 'flex', background: '#e2e8f0', padding: '3px', borderRadius: '10px', gap: '2px' }}>
-              <button
-                type="button"
-                onClick={() => setJornada('todos')}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: jornada === 'todos' ? '#ffffff' : 'transparent',
-                  color: jornada === 'todos' ? '#0284c7' : '#64748b',
-                  fontWeight: '700',
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                  boxShadow: jornada === 'todos' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none'
-                }}
-              >
-                Todos
-              </button>
-              <button
-                type="button"
-                onClick={() => setJornada('manana')}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: jornada === 'manana' ? '#ffffff' : 'transparent',
-                  color: jornada === 'manana' ? '#0284c7' : '#64748b',
-                  fontWeight: '700',
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                  boxShadow: jornada === 'manana' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none'
-                }}
-              >
-                ☀️ Mañana
-              </button>
-              <button
-                type="button"
-                onClick={() => setJornada('tarde')}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: jornada === 'tarde' ? '#ffffff' : 'transparent',
-                  color: jornada === 'tarde' ? '#0284c7' : '#64748b',
-                  fontWeight: '700',
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                  boxShadow: jornada === 'tarde' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none'
-                }}
-              >
-                🌙 Tarde
-              </button>
+            <div style={{ display: 'flex', background: '#f1f5f9', padding: '2px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+              {[
+                { id: 'todos', label: 'Todos' },
+                { id: 'manana', label: 'Mañana' },
+                { id: 'tarde', label: 'Tarde' },
+              ].map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setJornada(op.id)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: jornada === op.id ? '#ffffff' : 'transparent',
+                    color: jornada === op.id ? '#0369a1' : '#475569',
+                    fontWeight: '700',
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {op.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {slotsDelDia.length === 0 ? (
-            <p style={{ fontSize: '13px', color: '#64748b', textAlign: 'center', margin: '12px 0' }}>
+            <p style={{ fontSize: '13px', color: '#64748b', textAlign: 'center', margin: '10px 0' }}>
               No hay horarios disponibles en este bloque.
             </p>
           ) : (
-            <div style={{
-              maxHeight: '220px',
-              overflowY: 'auto',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))',
-              gap: '10px',
-              paddingRight: '4px'
-            }}>
+            <div
+              style={{
+                maxHeight: '210px',
+                overflowY: 'auto',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))',
+                gap: '8px',
+              }}
+            >
               {slotsDelDia.map((slot, index) => {
                 const valorSlot = `${slot.slot_date}|${slot.start_time}`;
                 const isSelected = slotSeleccionado === valorSlot;
@@ -198,31 +188,19 @@ export function SelectorHorarios({ slotSeleccionado, onChange, horariosDisponibl
                     type="button"
                     onClick={() => onChange(valorSlot)}
                     style={{
-                      padding: '10px 8px',
-                      borderRadius: '12px',
+                      padding: '10px 6px',
+                      borderRadius: '10px',
                       border: isSelected ? '2px solid #0284c7' : '1px solid #cbd5e1',
                       background: isSelected ? '#0284c7' : '#ffffff',
                       color: isSelected ? '#ffffff' : '#0f172a',
+                      boxShadow: isSelected ? '0 6px 14px -6px rgba(2, 132, 199, 0.45)' : 'none',
                       fontSize: '13px',
                       fontWeight: '700',
                       cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '2px',
-                      transition: 'all 0.15s ease',
-                      boxShadow: isSelected ? '0 6px 15px rgba(2, 132, 199, 0.35)' : '0 1px 2px rgba(0,0,0,0.03)',
-                      position: 'relative'
+                      textAlign: 'center',
                     }}
                   >
-                    <span>{slot.start_time.slice(0, 5)} hrs</span>
-                    <span style={{
-                      fontSize: '10px',
-                      fontWeight: '600',
-                      color: isSelected ? '#e0f2fe' : '#10b981'
-                    }}>
-                      Disponible
-                    </span>
+                    {slot.start_time.slice(0, 5)} hrs
                   </button>
                 );
               })}

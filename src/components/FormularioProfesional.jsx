@@ -6,7 +6,7 @@ import { SelectorHorarios } from './SelectorHorarios';
 import { MensajeAlerta } from './MensajeAlerta';
 
 const AVISO_ABONO_ROJO =
-  'VUELVA A ESTA PESTAÑA PARA CONFIRMAR LA CITA DESPUÉS DE REALIZAR EL ABONO, DE LO CONTRARIO NO SE AGENDARÁ LA CITA';
+  'VUELVA A ESTA PESTAÑA PARA CONFIRMAR LA CITA DESPUÉS DE REALIZAR EL ABONO; DE LO CONTRARIO NO SE REGISTRARÁ LA RESERVA';
 
 export function FormularioProfesional() {
   const { slug } = useParams();
@@ -43,7 +43,6 @@ export function FormularioProfesional() {
 
       const prof = profData[0];
 
-      // Leer min_booking_hours directamente desde la tabla profiles
       const { data: profileRow, error: profileError } = await supabase
         .from('profiles')
         .select('min_booking_hours')
@@ -51,7 +50,10 @@ export function FormularioProfesional() {
         .maybeSingle();
 
       const minBookingHours =
-        !profileError && profileRow && profileRow.min_booking_hours !== null && profileRow.min_booking_hours !== undefined
+        !profileError &&
+        profileRow &&
+        profileRow.min_booking_hours !== null &&
+        profileRow.min_booking_hours !== undefined
           ? Number(profileRow.min_booking_hours)
           : Number(prof.min_booking_hours ?? 0);
 
@@ -87,9 +89,12 @@ export function FormularioProfesional() {
           const fechaObj = new Date();
           fechaObj.setDate(ahora.getDate() + i);
           const dayOfWeek = fechaObj.getDay();
-          const yearStr = fechaObj.getFullYear();
-          const monthStr = String(fechaObj.getMonth() + 1).padStart(2, '0');
-          const dayStr = String(fechaObj.getDate()).padStart(2, '0');
+          const yearNum = fechaObj.getFullYear();
+          const monthNum = fechaObj.getMonth() + 1;
+          const dayNum = fechaObj.getDate();
+          const yearStr = String(yearNum);
+          const monthStr = String(monthNum).padStart(2, '0');
+          const dayStr = String(dayNum).padStart(2, '0');
           const fechaFormatoSql = `${yearStr}-${monthStr}-${dayStr}`;
 
           const matchingAvailabilities = availabilityData.filter((a) => {
@@ -111,13 +116,16 @@ export function FormularioProfesional() {
             const endMinutes = eh * 60 + em;
 
             while (currentMinutes + slotDuration <= endMinutes) {
-              const h = Math.floor(currentMinutes / 60).toString().padStart(2, '0');
-              const m = (currentMinutes % 60).toString().padStart(2, '0');
+              const hNum = Math.floor(currentMinutes / 60);
+              const mNum = currentMinutes % 60;
+              const h = String(hNum).padStart(2, '0');
+              const m = String(mNum).padStart(2, '0');
               const timeStr = `${h}:${m}:00`;
               const timeShort = `${h}:${m}`;
               const slotDateTimeStr = `${fechaFormatoSql}T${timeShort}`;
-              const slotDateObj = new Date(slotDateTimeStr);
-              const esMuyPronto = slotDateObj < tiempoMinimoPermitido;
+
+              const slotDateObj = new Date(yearNum, monthNum - 1, dayNum, hNum, mNum, 0, 0);
+              const esMuyPronto = slotDateObj.getTime() < tiempoMinimoPermitido.getTime();
 
               const estaOcupadoEnDb = apptsData.some((app) => {
                 if (!app.start_time) return false;
@@ -253,10 +261,32 @@ export function FormularioProfesional() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#f8fafc', color: '#64748b', fontFamily: 'system-ui, sans-serif', padding: '16px' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '100vh',
+          background: '#e9eef5',
+          color: '#334155',
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          padding: '16px',
+          boxSizing: 'border-box',
+        }}
+      >
         <div style={{ textAlign: 'center' }}>
-          <div style={{ width: '40px', height: '40px', border: '3px solid #0284c7', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px' }}></div>
-          <p style={{ fontSize: '15px', fontWeight: '500' }}>Cargando agenda profesional...</p>
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              border: '3px solid #0284c7',
+              borderTopColor: 'transparent',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              margin: '0 auto 12px',
+            }}
+          />
+          <p style={{ fontSize: '14px', fontWeight: '600', margin: 0 }}>Cargando agenda clínica...</p>
         </div>
       </div>
     );
@@ -264,10 +294,37 @@ export function FormularioProfesional() {
 
   if (!profesional) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#f8fafc', padding: '16px', fontFamily: 'system-ui, sans-serif' }}>
-        <div style={{ textAlign: 'center', padding: '40px 24px', background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.05)', maxWidth: '400px', width: '100%' }}>
-          <h3 style={{ color: '#0f172a', marginBottom: '8px', fontSize: '20px', fontWeight: '700' }}>Profesional no encontrado</h3>
-          <p style={{ fontSize: '14px', color: '#64748b', lineHeight: '1.5' }}>Verifica el enlace proporcionado e inténtalo nuevamente.</p>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '100vh',
+          background: '#e9eef5',
+          padding: '16px',
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '32px 22px',
+            background: '#ffffff',
+            borderRadius: '18px',
+            border: '1px solid #cbd5e1',
+            boxShadow: '0 14px 30px -12px rgba(15, 23, 42, 0.12)',
+            maxWidth: '420px',
+            width: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <h3 style={{ color: '#0f172a', margin: '0 0 8px', fontSize: '18px', fontWeight: '700' }}>
+            Profesional no encontrado
+          </h3>
+          <p style={{ fontSize: '14px', color: '#64748b', lineHeight: '1.5', margin: 0 }}>
+            Verifica el enlace proporcionado e inténtalo nuevamente.
+          </p>
         </div>
       </div>
     );
@@ -277,153 +334,316 @@ export function FormularioProfesional() {
   const modalidades = profesional.modalidades || { presencial: true, domicilio: false };
   const comunasCobertura = Array.isArray(profesional.comunas_cobertura) ? profesional.comunas_cobertura : [];
   const instruccionesList = Array.isArray(profesional.mensaje_bienvenida) ? profesional.mensaje_bienvenida : [];
+  const servicioActual = serviciosList.find((s) => s.nombre === servicioSeleccionado);
 
   const [, startTime] = slotSeleccionado ? slotSeleccionado.split('|') : ['', ''];
   const horaLegible = startTime ? startTime.slice(0, 5) : '';
   const [slotDate] = slotSeleccionado ? slotSeleccionado.split('|') : ['', ''];
 
-  return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: '32px 16px',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      boxSizing: 'border-box'
-    }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '760px',
-        background: '#ffffff',
-        borderRadius: '32px',
-        boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.12), 0 4px 6px -4px rgba(15, 23, 42, 0.04)',
-        overflow: 'hidden',
-        border: '1px solid rgba(226, 232, 240, 0.8)',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{
-          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-          padding: '40px 24px',
-          color: '#ffffff',
-          textAlign: 'center',
-          display: 'flex',
-          flexDirection: 'column',
+  const bloqueStyle = {
+    background: '#f8fafc',
+    padding: '18px 16px',
+    borderRadius: '16px',
+    border: '1px solid #e2e8f0',
+    boxShadow: '0 2px 8px -4px rgba(15, 23, 42, 0.05)',
+    boxSizing: 'border-box',
+  };
+
+  const renderEncabezadoPaso = (numero, titulo, subtitulo) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+      <span
+        style={{
+          width: '24px',
+          height: '24px',
+          borderRadius: '7px',
+          background: '#0f172a',
+          color: '#38bdf8',
+          fontSize: '11px',
+          fontWeight: '700',
+          display: 'inline-flex',
           alignItems: 'center',
-          gap: '16px',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        {numero}
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', lineHeight: '1.2' }}>{titulo}</div>
+        {subtitulo && <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{subtitulo}</div>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(160deg, #dde5f0 0%, #eef2f7 55%, #e6ecf5 100%)',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'flex-start',
+        padding: '16px 12px 36px',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '640px',
+          background: '#ffffff',
+          borderRadius: '24px',
+          boxShadow: '0 24px 50px -18px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.05)',
+          overflow: 'hidden',
+          border: '1px solid #cbd5e1',
           boxSizing: 'border-box',
-          position: 'relative'
-        }}>
-          <div style={{
-            width: '96px',
-            height: '96px',
-            borderRadius: '50%',
-            border: '4px solid rgba(255, 255, 255, 0.9)',
-            overflow: 'hidden',
-            background: '#ffffff',
-            boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            padding: '4px',
-            boxSizing: 'border-box'
-          }}>
-            {profesional.avatar_url ? (
-              <img src={profesional.avatar_url} alt="Perfil profesional" style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%' }} />
-            ) : (
-              <span style={{ fontSize: '34px', fontWeight: 'bold', color: '#0284c7' }}>
-                {(profesional.full_name || 'P')[0]?.toUpperCase()}
+        }}
+      >
+        {/* Cabecera elaborada con foto de perfil destacada */}
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #0b192c 0%, #132c47 55%, #0c4a6e 100%)',
+            padding: '28px 20px 20px',
+            color: '#ffffff',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: '12px',
+            }}
+          >
+            <div
+              style={{
+                width: '96px',
+                height: '96px',
+                borderRadius: '50%',
+                padding: '3px',
+                background: 'linear-gradient(135deg, #38bdf8 0%, #ffffff 100%)',
+                boxShadow: '0 12px 24px rgba(0, 0, 0, 0.35)',
+                flexShrink: 0,
+                boxSizing: 'border-box',
+              }}
+            >
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: '50%',
+                  overflow: 'hidden',
+                  background: '#f8fafc',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {profesional.avatar_url ? (
+                  <img
+                    src={profesional.avatar_url}
+                    alt={`Foto de ${profesional.full_name || 'profesional'}`}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <span style={{ fontSize: '32px', fontWeight: '700', color: '#0369a1' }}>
+                    {(profesional.full_name || 'P')[0]?.toUpperCase()}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div style={{ width: '100%', boxSizing: 'border-box' }}>
+              <div
+                style={{
+                  display: 'inline-block',
+                  padding: '4px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  border: '1px solid rgba(125, 211, 252, 0.3)',
+                  color: '#bae6fd',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  marginBottom: '8px',
+                  maxWidth: '100%',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {profesional.clinic_name || 'Consulta Podológica'}
+              </div>
+
+              <h1
+                style={{
+                  fontSize: '22px',
+                  fontWeight: '700',
+                  margin: '0 0 4px',
+                  letterSpacing: '-0.02em',
+                  lineHeight: '1.2',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {reservaExitosa
+                  ? 'Cita registrada como pendiente'
+                  : pasoPago
+                    ? 'Confirmación de abono'
+                    : 'Reserva de atención clínica'}
+              </h1>
+
+              <p style={{ fontSize: '13px', color: '#cbd5e1', margin: 0, wordBreak: 'break-word' }}>
+                Profesional a cargo:{' '}
+                <strong style={{ color: '#ffffff', fontWeight: '600' }}>{profesional.full_name || slug}</strong>
+              </p>
+            </div>
+          </div>
+
+          {/* Barra inferior sobria de contexto */}
+          <div
+            style={{
+              marginTop: '18px',
+              paddingTop: '12px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.14)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '12px',
+              color: '#cbd5e1',
+            }}
+          >
+            <span>
+              Modalidades:{' '}
+              <strong style={{ color: '#f8fafc' }}>
+                {[modalidades.presencial && 'Presencial', modalidades.domicilio && 'A domicilio']
+                  .filter(Boolean)
+                  .join(' · ') || 'Presencial'}
+              </strong>
+            </span>
+            {servicioActual && !reservaExitosa && !pasoPago && (
+              <span>
+                Valor referencial:{' '}
+                <strong style={{ color: '#7dd3fc' }}>
+                  ${Number(servicioActual.precio || 0).toLocaleString('es-CL')} CLP
+                </strong>
               </span>
             )}
           </div>
-
-          <div style={{ width: '100%', boxSizing: 'border-box' }}>
-            <span style={{
-              display: 'inline-block',
-              background: 'rgba(255, 255, 255, 0.2)',
-              backdropFilter: 'blur(4px)',
-              padding: '6px 16px',
-              borderRadius: '20px',
-              fontSize: '11px',
-              fontWeight: '800',
-              letterSpacing: '1px',
-              marginBottom: '10px',
-              textTransform: 'uppercase'
-            }}>
-              {profesional.clinic_name || 'Centro Podológico'}
-            </span>
-            <h1 style={{ fontSize: '26px', fontWeight: '800', margin: '0 0 6px', letterSpacing: '-0.025em', wordBreak: 'break-word' }}>
-              {reservaExitosa ? '¡Cita Registrada como Pendiente!' : pasoPago ? 'Confirmación de Abono' : 'Reserva tu Cita Profesional'}
-            </h1>
-            <p style={{ fontSize: '14px', opacity: 0.9, margin: 0, fontWeight: '400', wordBreak: 'break-word' }}>
-              Atención especializada con <strong style={{ fontWeight: '600' }}>{profesional.full_name || slug}</strong>
-            </p>
-          </div>
         </div>
 
-        <div style={{ padding: '36px 32px', boxSizing: 'border-box' }}>
+        <div style={{ padding: '20px 16px', boxSizing: 'border-box' }}>
           <MensajeAlerta mensaje={mensajeAlerta} />
 
           {reservaExitosa ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', textAlign: 'center' }}>
-              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '20px', padding: '28px 20px' }}>
-                <div style={{ width: '56px', height: '56px', background: '#22c55e', color: '#fff', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', margin: '0 auto 14px', boxShadow: '0 8px 20px rgba(34, 197, 94, 0.35)' }}>
-                  ✓
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+                  border: '1px solid #86efac',
+                  borderRadius: '16px',
+                  padding: '20px 16px',
+                  textAlign: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'inline-block',
+                    padding: '3px 10px',
+                    borderRadius: '999px',
+                    background: '#166534',
+                    color: '#ffffff',
+                    fontSize: '10px',
+                    fontWeight: '700',
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    marginBottom: '8px',
+                  }}
+                >
+                  Comprobante de solicitud
                 </div>
-                <h3 style={{ margin: '0 0 6px', fontSize: '20px', color: '#166534', fontWeight: '800' }}>
-                  ¡Reserva Registrada como Pendiente!
+                <h3 style={{ margin: '0 0 6px', fontSize: '18px', color: '#14532d', fontWeight: '700' }}>
+                  Reserva registrada como pendiente
                 </h3>
-                <p style={{ margin: 0, fontSize: '14px', color: '#15803d' }}>
-                  Hemos registrado tus datos correctamente. Aquí tienes el resumen de tu atención:
+                <p style={{ margin: 0, fontSize: '13px', color: '#166534', lineHeight: '1.45' }}>
+                  Tus datos han sido guardados. Revisa el resumen de tu atención a continuación:
                 </p>
               </div>
 
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '24px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <p style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#0f172a', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
-                  📋 Detalle de la Cita
-                </p>
+              <div style={{ ...bloqueStyle, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: '700',
+                    color: '#0f172a',
+                    borderBottom: '1px solid #e2e8f0',
+                    paddingBottom: '10px',
+                  }}
+                >
+                  Resumen de la cita agendada
+                </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '13px' }}>
-                  <div style={{ flex: '1 1 180px' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>PACIENTE</span>
-                    <strong style={{ color: '#1e293b', fontSize: '14px', wordBreak: 'break-word' }}>{nombre}</strong>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px', fontSize: '13px' }}>
+                  <div>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '2px' }}>
+                      PACIENTE
+                    </span>
+                    <strong style={{ color: '#0f172a', wordBreak: 'break-word' }}>{nombre}</strong>
                   </div>
-                  <div style={{ flex: '1 1 180px' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>TELÉFONO</span>
-                    <strong style={{ color: '#1e293b', fontSize: '14px', wordBreak: 'break-word' }}>{telefono}</strong>
+                  <div>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '2px' }}>
+                      TELÉFONO
+                    </span>
+                    <strong style={{ color: '#0f172a', wordBreak: 'break-word' }}>{telefono}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '2px' }}>
+                      FECHA Y HORA
+                    </span>
+                    <strong style={{ color: '#0369a1' }}>
+                      {slotDate} · {horaLegible} hrs
+                    </strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '2px' }}>
+                      SERVICIO
+                    </span>
+                    <strong style={{ color: '#0f172a', wordBreak: 'break-word' }}>{servicioSeleccionado}</strong>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '13px' }}>
-                  <div style={{ flex: '1 1 180px' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>FECHA Y HORA</span>
-                    <strong style={{ color: '#0284c7', fontSize: '14px', wordBreak: 'break-word' }}>{slotDate} a las {horaLegible} hrs.</strong>
-                  </div>
-                  <div style={{ flex: '1 1 180px' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>SERVICIO</span>
-                    <strong style={{ color: '#1e293b', fontSize: '14px', wordBreak: 'break-word' }}>{servicioSeleccionado}</strong>
-                  </div>
+                <div style={{ fontSize: '13px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
+                  <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '2px' }}>
+                    MODALIDAD Y UBICACIÓN
+                  </span>
+                  <strong style={{ color: '#0f172a', wordBreak: 'break-word' }}>
+                    {modalidadSeleccionada === 'presencial'
+                      ? `Presencial — ${profesional.direccion_consulta || 'En consulta'}`
+                      : `A domicilio — ${comunaSeleccionada}, ${direccionCliente}`}
+                  </strong>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '13px' }}>
-                  <div style={{ flex: '1 1 180px' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>MODALIDAD Y UBICACIÓN</span>
-                    <strong style={{ color: '#1e293b', fontSize: '14px', wordBreak: 'break-word' }}>
-                      {modalidadSeleccionada === 'presencial' ? (
-                        `🏥 Presencial — ${profesional.direccion_consulta || 'En consulta'}`
-                      ) : (
-                        `🏠 A Domicilio — Comuna: ${comunaSeleccionada} (${direccionCliente})`
-                      )}
-                    </strong>
-                  </div>
-                  <div style={{ flex: '1 1 180px' }}>
-                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: '700', marginBottom: '3px' }}>ESTADO</span>
-                    <strong style={{ color: '#b45309', fontSize: '14px', textTransform: 'uppercase' }}>
-                      PENDIENTE
-                    </strong>
-                  </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px' }}>
+                  <span style={{ color: '#64748b', fontSize: '11px', fontWeight: '700' }}>ESTADO ACTUAL</span>
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: '#fef3c7',
+                      border: '1px solid #fcd34d',
+                      color: '#92400e',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    PENDIENTE
+                  </span>
                 </div>
               </div>
 
@@ -432,197 +652,248 @@ export function FormularioProfesional() {
                 onClick={() => window.location.reload()}
                 style={{
                   width: '100%',
-                  padding: '16px',
-                  borderRadius: '16px',
-                  background: '#0284c7',
-                  color: '#fff',
-                  fontWeight: '750',
+                  padding: '15px 16px',
+                  borderRadius: '12px',
+                  background: 'linear-gradient(135deg, #0f172a 0%, #0369a1 100%)',
+                  color: '#ffffff',
+                  fontWeight: '700',
                   border: 'none',
                   cursor: 'pointer',
-                  fontSize: '15px',
-                  boxShadow: '0 8px 20px rgba(2, 132, 199, 0.3)',
-                  boxSizing: 'border-box'
+                  fontSize: '14px',
+                  boxShadow: '0 8px 18px -6px rgba(15, 23, 42, 0.35)',
+                  boxSizing: 'border-box',
                 }}
               >
                 Volver al inicio
               </button>
             </div>
           ) : !pasoPago ? (
-            <form onSubmit={handleContinuar} style={{ display: 'flex', flexDirection: 'column', gap: '26px', boxSizing: 'border-box' }}>
+            <form onSubmit={handleContinuar} style={{ display: 'flex', flexDirection: 'column', gap: '16px', boxSizing: 'border-box' }}>
               {serviciosList.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <label style={{ fontSize: '14px', fontWeight: '750', color: '#1e293b' }}>
-                    ✨ Selecciona el servicio podológico:
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                <div style={bloqueStyle}>
+                  {renderEncabezadoPaso('01', 'Servicio clínico', 'Elige la prestación que deseas agendar')}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px' }}>
                     {serviciosList.map((s, idx) => {
                       const isSelected = servicioSeleccionado === s.nombre;
                       return (
-                        <div
+                        <button
                           key={idx}
+                          type="button"
                           onClick={() => setServicioSeleccionado(s.nombre)}
                           style={{
-                            padding: '16px',
-                            borderRadius: '16px',
-                            border: isSelected ? '2px solid #0284c7' : '1px solid #e2e8f0',
-                            background: isSelected ? '#f0f9ff' : '#ffffff',
+                            padding: '13px 14px',
+                            borderRadius: '12px',
+                            border: isSelected ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                            background: isSelected ? '#ffffff' : '#ffffff',
+                            boxShadow: isSelected
+                              ? '0 8px 18px -8px rgba(2, 132, 199, 0.35)'
+                              : '0 1px 2px rgba(15, 23, 42, 0.04)',
                             cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            boxShadow: isSelected ? '0 4px 12px rgba(2, 132, 199, 0.15)' : '0 1px 3px rgba(0,0,0,0.02)',
+                            textAlign: 'left',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '4px'
+                            gap: '5px',
+                            boxSizing: 'border-box',
                           }}
                         >
-                          <span style={{ fontSize: '14px', fontWeight: '750', color: isSelected ? '#0369a1' : '#1e293b' }}>
-                            {s.nombre}
-                          </span>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                            <span
+                              style={{
+                                fontSize: '13px',
+                                fontWeight: '700',
+                                color: isSelected ? '#0369a1' : '#0f172a',
+                                lineHeight: '1.3',
+                              }}
+                            >
+                              {s.nombre}
+                            </span>
+                            <span
+                              style={{
+                                width: '10px',
+                                height: '10px',
+                                borderRadius: '50%',
+                                background: isSelected ? '#0284c7' : '#cbd5e1',
+                                flexShrink: 0,
+                              }}
+                            />
+                          </div>
                           <span style={{ fontSize: '13px', fontWeight: '700', color: '#0284c7' }}>
                             ${Number(s.precio || 0).toLocaleString('es-CL')} CLP
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
               )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <label style={{ fontSize: '14px', fontWeight: '750', color: '#1e293b' }}>
-                  🏥 Modalidad de atención:
-                </label>
-                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={bloqueStyle}>
+                {renderEncabezadoPaso('02', 'Modalidad de atención', 'Selecciona dónde se realizará la sesión')}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '10px' }}>
                   {modalidades.presencial && (
-                    <div
+                    <button
+                      type="button"
                       onClick={() => setModalidadSeleccionada('presencial')}
                       style={{
-                        flex: '1 1 140px',
-                        padding: '16px',
-                        borderRadius: '16px',
-                        border: modalidadSeleccionada === 'presencial' ? '2px solid #0284c7' : '1px solid #e2e8f0',
+                        padding: '13px 14px',
+                        borderRadius: '12px',
+                        border: modalidadSeleccionada === 'presencial' ? '2px solid #0284c7' : '1px solid #cbd5e1',
                         background: modalidadSeleccionada === 'presencial' ? '#f0f9ff' : '#ffffff',
+                        boxShadow: modalidadSeleccionada === 'presencial'
+                          ? '0 6px 14px -6px rgba(2, 132, 199, 0.28)'
+                          : 'none',
                         cursor: 'pointer',
                         textAlign: 'center',
                         fontWeight: '700',
-                        fontSize: '14px',
+                        fontSize: '13px',
                         color: modalidadSeleccionada === 'presencial' ? '#0369a1' : '#334155',
-                        boxShadow: modalidadSeleccionada === 'presencial' ? '0 4px 12px rgba(2, 132, 199, 0.15)' : '0 1px 3px rgba(0,0,0,0.02)',
-                        transition: 'all 0.2s'
+                        boxSizing: 'border-box',
                       }}
                     >
-                      🏥 Presencial
-                    </div>
+                      Atención presencial
+                    </button>
                   )}
                   {modalidades.domicilio && (
-                    <div
+                    <button
+                      type="button"
                       onClick={() => setModalidadSeleccionada('domicilio')}
                       style={{
-                        flex: '1 1 140px',
-                        padding: '16px',
-                        borderRadius: '16px',
-                        border: modalidadSeleccionada === 'domicilio' ? '2px solid #0284c7' : '1px solid #e2e8f0',
+                        padding: '13px 14px',
+                        borderRadius: '12px',
+                        border: modalidadSeleccionada === 'domicilio' ? '2px solid #0284c7' : '1px solid #cbd5e1',
                         background: modalidadSeleccionada === 'domicilio' ? '#f0f9ff' : '#ffffff',
+                        boxShadow: modalidadSeleccionada === 'domicilio'
+                          ? '0 6px 14px -6px rgba(2, 132, 199, 0.28)'
+                          : 'none',
                         cursor: 'pointer',
                         textAlign: 'center',
                         fontWeight: '700',
-                        fontSize: '14px',
+                        fontSize: '13px',
                         color: modalidadSeleccionada === 'domicilio' ? '#0369a1' : '#334155',
-                        boxShadow: modalidadSeleccionada === 'domicilio' ? '0 4px 12px rgba(2, 132, 199, 0.15)' : '0 1px 3px rgba(0,0,0,0.02)',
-                        transition: 'all 0.2s'
+                        boxSizing: 'border-box',
                       }}
                     >
-                      🏠 A Domicilio
-                    </div>
+                      Atención a domicilio
+                    </button>
                   )}
                 </div>
-              </div>
 
-              {modalidadSeleccionada === 'presencial' && profesional.direccion_consulta && (
-                <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '18px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px', boxSizing: 'border-box' }}>
-                  <p style={{ fontSize: '13px', color: '#1e293b', margin: 0, fontWeight: '750', wordBreak: 'break-word', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>📍</span> Dirección de consulta: {profesional.direccion_consulta}
-                  </p>
-                  <div style={{ width: '100%', height: '160px', borderRadius: '12px', overflow: 'hidden', border: '1px solid #cbd5e1' }}>
-                    <iframe
-                      title="Mapa de ubicación"
-                      width="100%"
-                      height="100%"
-                      frameBorder="0"
-                      style={{ border: 0 }}
-                      src={`https://maps.google.com/maps?q=${encodeURIComponent(profesional.direccion_consulta)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
-                      allowFullScreen
-                    ></iframe>
+                {modalidadSeleccionada === 'presencial' && profesional.direccion_consulta && (
+                  <div
+                    style={{
+                      marginTop: '14px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid #e2e8f0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <p style={{ fontSize: '13px', color: '#0f172a', margin: 0, fontWeight: '600', wordBreak: 'break-word' }}>
+                      Dirección de consulta:{' '}
+                      <span style={{ fontWeight: '400', color: '#334155' }}>{profesional.direccion_consulta}</span>
+                    </p>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '160px',
+                        borderRadius: '10px',
+                        overflow: 'hidden',
+                        border: '1px solid #cbd5e1',
+                      }}
+                    >
+                      <iframe
+                        title="Mapa de ubicación"
+                        width="100%"
+                        height="100%"
+                        frameBorder="0"
+                        style={{ border: 0 }}
+                        src={`https://maps.google.com/maps?q=${encodeURIComponent(profesional.direccion_consulta)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+                        allowFullScreen
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {modalidadSeleccionada === 'domicilio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', background: '#f8fafc', padding: '18px', borderRadius: '18px', border: '1px solid #e2e8f0', boxSizing: 'border-box' }}>
-                  {comunasCobertura.length > 0 && (
+                {modalidadSeleccionada === 'domicilio' && (
+                  <div
+                    style={{
+                      marginTop: '14px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid #e2e8f0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px',
+                    }}
+                  >
+                    {comunasCobertura.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontSize: '13px', fontWeight: '600', color: '#334155' }}>Comuna</label>
+                        <select
+                          value={comunaSeleccionada}
+                          onChange={(e) => setComunaSeleccionada(e.target.value)}
+                          required
+                          style={{
+                            width: '100%',
+                            padding: '12px 14px',
+                            borderRadius: '8px',
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#0f172a',
+                            fontSize: '14px',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          <option value="">Selecciona tu comuna</option>
+                          {comunasCobertura.map((comuna, idx) => (
+                            <option key={idx} value={comuna}>
+                              {comuna}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label style={{ fontSize: '13px', fontWeight: '750', color: '#1e293b' }}>Selecciona tu comuna:</label>
-                      <select
-                        value={comunaSeleccionada}
-                        onChange={(e) => setComunaSeleccionada(e.target.value)}
+                      <label style={{ fontSize: '13px', fontWeight: '600', color: '#334155' }}>
+                        Dirección exacta (calle, número, depto)
+                      </label>
+                      <input
+                        type="text"
+                        value={direccionCliente}
+                        onChange={(e) => setDireccionCliente(e.target.value)}
+                        placeholder="Ej. Av. Vicuña Mackenna 4320"
                         required
                         style={{
                           width: '100%',
-                          padding: '14px 16px',
-                          borderRadius: '12px',
+                          padding: '12px 14px',
+                          borderRadius: '8px',
                           border: '1px solid #cbd5e1',
                           background: '#ffffff',
                           color: '#0f172a',
                           fontSize: '14px',
                           outline: 'none',
-                          boxSizing: 'border-box'
+                          boxSizing: 'border-box',
                         }}
-                      >
-                        <option value="">-- Elige tu comuna --</option>
-                        {comunasCobertura.map((comuna, idx) => (
-                          <option key={idx} value={comuna}>{comuna}</option>
-                        ))}
-                      </select>
+                      />
                     </div>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label style={{ fontSize: '13px', fontWeight: '750', color: '#1e293b' }}>Dirección exacta (Calle, número, depto):</label>
-                    <input
-                      type="text"
-                      value={direccionCliente}
-                      onChange={(e) => setDireccionCliente(e.target.value)}
-                      placeholder="Ej. Av. Vicuña Mackenna 4320"
-                      required
-                      style={{
-                        width: '100%',
-                        padding: '14px 16px',
-                        borderRadius: '12px',
-                        border: '1px solid #cbd5e1',
-                        background: '#ffffff',
-                        color: '#0f172a',
-                        fontSize: '14px',
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
-                    />
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', background: '#f8fafc', padding: '20px', borderRadius: '20px', border: '1px solid #e2e8f0' }}>
-                <p style={{ margin: 0, fontSize: '14px', fontWeight: '800', color: '#1e293b' }}>
-                  👤 Tus datos de contacto
-                </p>
-                <CamposFormulario
-                  label="Nombre completo"
-                  type="text"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej. María González"
-                />
+              <div style={bloqueStyle}>
+                {renderEncabezadoPaso('03', 'Datos del paciente', 'Necesarios para coordinar y confirmar tu hora')}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <CamposFormulario
+                    label="Nombre completo"
+                    type="text"
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                    placeholder="Ej. María González"
+                  />
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', boxSizing: 'border-box' }}>
-                  <div style={{ flex: '1 1 220px', boxSizing: 'border-box' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
                     <CamposFormulario
                       label="Correo electrónico"
                       type="email"
@@ -630,8 +901,6 @@ export function FormularioProfesional() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="correo@ejemplo.com"
                     />
-                  </div>
-                  <div style={{ flex: '1 1 220px', boxSizing: 'border-box' }}>
                     <CamposFormulario
                       label="Teléfono"
                       type="tel"
@@ -643,7 +912,8 @@ export function FormularioProfesional() {
                 </div>
               </div>
 
-              <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '20px', border: '1px solid #e2e8f0' }}>
+              <div style={bloqueStyle}>
+                {renderEncabezadoPaso('04', 'Fecha y hora', 'Bloques disponibles según agenda profesional')}
                 <SelectorHorarios
                   slotSeleccionado={slotSeleccionado}
                   onChange={setSlotSeleccionado}
@@ -652,21 +922,26 @@ export function FormularioProfesional() {
               </div>
 
               {instruccionesList.length > 0 && (
-                <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '18px', padding: '18px 22px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '18px' }}>💡</span>
-                    <h4 style={{ fontSize: '14px', fontWeight: '800', color: '#0369a1', margin: 0 }}>
-                      Indicaciones importantes para tu cita
-                    </h4>
+                <div
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderLeft: '4px solid #0f172a',
+                    borderRadius: '14px',
+                    padding: '15px 16px',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', marginBottom: '8px' }}>
+                    Indicaciones previas a la consulta
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {instruccionesList.map((inst, idx) => (
-                      <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13px', color: '#334155' }}>
-                        <span style={{ color: '#0284c7', fontWeight: 'bold' }}>•</span>
-                        <span style={{ lineHeight: '1.4', wordBreak: 'break-word' }}>{inst}</span>
-                      </div>
+                      <li key={idx} style={{ fontSize: '13px', color: '#334155', lineHeight: '1.45', wordBreak: 'break-word' }}>
+                        {inst}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               )}
 
@@ -675,208 +950,156 @@ export function FormularioProfesional() {
                 disabled={submitting}
                 style={{
                   width: '100%',
-                  padding: '18px',
-                  borderRadius: '16px',
-                  background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                  color: '#fff',
-                  fontWeight: '800',
+                  padding: '16px',
+                  borderRadius: '14px',
+                  background: 'linear-gradient(135deg, #0f172a 0%, #0369a1 100%)',
+                  color: '#ffffff',
+                  fontWeight: '700',
                   border: 'none',
                   cursor: submitting ? 'not-allowed' : 'pointer',
                   opacity: submitting ? 0.7 : 1,
-                  fontSize: '16px',
-                  marginTop: '8px',
-                  boxShadow: '0 10px 25px -5px rgba(2, 132, 199, 0.4)',
+                  fontSize: '15px',
+                  letterSpacing: '0.01em',
+                  boxShadow: '0 12px 24px -8px rgba(3, 105, 161, 0.45)',
                   boxSizing: 'border-box',
-                  transition: 'transform 0.1s ease'
                 }}
               >
-                {submitting ? 'Procesando...' : profesional.requiere_abono && profesional.mp_payment_link ? 'Continuar al pago de abono ➔' : 'Confirmar mi Cita'}
+                {submitting
+                  ? 'Procesando...'
+                  : profesional.requiere_abono && profesional.mp_payment_link
+                    ? 'Continuar al pago de abono'
+                    : 'Confirmar cita'}
               </button>
             </form>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <div style={{
-                background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
-                border: '2px solid #bae6fd',
-                borderRadius: '20px',
-                padding: '24px 20px',
-                textAlign: 'center',
-                boxShadow: '0 4px 12px rgba(2, 132, 199, 0.08)'
-              }}>
-                <span style={{
-                  fontSize: '12px',
-                  fontWeight: '800',
-                  color: '#0369a1',
-                  textTransform: 'uppercase',
-                  letterSpacing: '1px',
-                  display: 'inline-block',
-                  marginBottom: '6px'
-                }}>
-                  🔒 Abono Requerido para Confirmación
-                </span>
-                <div style={{ fontSize: '36px', fontWeight: '900', color: '#0284c7', letterSpacing: '-0.03em', margin: '4px 0' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #f8fafc 0%, #f0f9ff 100%)',
+                  border: '1px solid #bae6fd',
+                  borderRadius: '16px',
+                  padding: '20px 16px',
+                  textAlign: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    color: '#0369a1',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Abono requerido para reserva
+                </div>
+                <div style={{ fontSize: '30px', fontWeight: '800', color: '#0f172a', margin: '2px 0' }}>
                   ${Number(profesional.monto_abono || 0).toLocaleString('es-CL')} CLP
                 </div>
-                <p style={{ margin: 0, fontSize: '13px', color: '#334155', fontWeight: '500' }}>
-                  Este monto se descuenta del total del valor del servicio.
+                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#475569' }}>
+                  Este monto se abona al total del valor de la atención.
                 </p>
               </div>
 
-              <div style={{
-                background: '#fef2f2',
-                border: '2px solid #f87171',
-                borderRadius: '16px',
-                padding: '16px 18px',
-                textAlign: 'center',
-                boxSizing: 'border-box'
-              }}>
-                <p style={{
-                  margin: 0,
-                  color: '#dc2626',
-                  fontSize: '13px',
-                  fontWeight: '900',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.03em',
-                  lineHeight: '1.45'
-                }}>
+              <div
+                style={{
+                  background: '#fef2f2',
+                  border: '1px solid #fca5a5',
+                  borderRadius: '12px',
+                  padding: '13px 14px',
+                  textAlign: 'center',
+                }}
+              >
+                <p
+                  style={{
+                    margin: 0,
+                    color: '#b91c1c',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    lineHeight: '1.4',
+                  }}
+                >
                   {AVISO_ABONO_ROJO}
                 </p>
               </div>
 
-              <div style={{
-                background: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '20px',
-                padding: '22px 20px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px'
-              }}>
-                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📌</span> Pasos simples para agendar:
-                </h3>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '50%',
-                      background: '#0284c7',
-                      color: '#ffffff',
-                      fontWeight: '800',
-                      fontSize: '13px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      1
-                    </div>
-                    <div style={{ fontSize: '14px', color: '#1e293b', fontWeight: '600', lineHeight: '1.4', paddingTop: '3px' }}>
-                      Haz clic en <strong style={{ color: '#009ee3', fontWeight: '800' }}>Pagar Abono en Mercado Pago</strong> (se abrirá en una nueva ventana).
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '50%',
-                      background: '#0284c7',
-                      color: '#ffffff',
-                      fontWeight: '800',
-                      fontSize: '13px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      2
-                    </div>
-                    <div style={{ fontSize: '14px', color: '#1e293b', fontWeight: '600', lineHeight: '1.4', paddingTop: '3px' }}>
-                      Realiza tu pago seguro mediante débito, crédito o transferencia.
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '50%',
-                      background: '#0284c7',
-                      color: '#ffffff',
-                      fontWeight: '800',
-                      fontSize: '13px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      3
-                    </div>
-                    <div style={{ fontSize: '14px', color: '#1e293b', fontWeight: '600', lineHeight: '1.4', paddingTop: '3px' }}>
-                      Regresa a esta ventana y presiona <strong style={{ color: '#16a34a', fontWeight: '800' }}>Enviar comprobante por WhatsApp</strong> para finalizar.
-                    </div>
-                  </div>
-                </div>
+              <div style={{ ...bloqueStyle, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Pasos para finalizar</div>
+                <ol
+                  style={{
+                    margin: 0,
+                    paddingLeft: '18px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    fontSize: '13px',
+                    color: '#334155',
+                    lineHeight: '1.45',
+                  }}
+                >
+                  <li>
+                    Presiona <strong style={{ color: '#0369a1' }}>Pagar abono en Mercado Pago</strong> para abrir la pasarela en otra pestaña.
+                  </li>
+                  <li>Completa el pago con el medio de pago disponible.</li>
+                  <li>
+                    Regresa a esta pestaña y selecciona <strong style={{ color: '#15803d' }}>Enviar comprobante por WhatsApp</strong> para registrar la cita.
+                  </li>
+                </ol>
               </div>
 
               <button
                 type="button"
                 onClick={handlePagarMercadoPago}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '12px',
-                  padding: '18px 24px',
-                  borderRadius: '16px',
-                  background: '#009ee3',
+                  width: '100%',
+                  padding: '15px 16px',
+                  borderRadius: '12px',
+                  background: 'linear-gradient(135deg, #0369a1 0%, #0284c7 100%)',
                   color: '#ffffff',
-                  fontWeight: '800',
+                  fontWeight: '700',
                   border: 'none',
                   cursor: 'pointer',
-                  fontSize: '16px',
-                  boxShadow: '0 10px 25px -5px rgba(0, 158, 227, 0.4)',
+                  fontSize: '14px',
+                  boxShadow: '0 8px 18px -6px rgba(2, 132, 199, 0.4)',
                   boxSizing: 'border-box',
-                  transition: 'transform 0.1s ease'
                 }}
               >
-                <span style={{ fontSize: '20px' }}>💳</span>
-                <span>Pagar Abono en Mercado Pago</span>
+                Pagar abono en Mercado Pago
               </button>
 
               {pagoIniciado && (
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '14px',
-                  background: '#f0fdf4',
-                  border: '2px solid #86efac',
-                  padding: '20px',
-                  borderRadius: '20px',
-                  boxSizing: 'border-box'
-                }}>
-                  <p style={{
-                    margin: 0,
-                    color: '#dc2626',
-                    fontSize: '12px',
-                    fontWeight: '900',
-                    textTransform: 'uppercase',
-                    textAlign: 'center',
-                    lineHeight: '1.4'
-                  }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                    background: '#f8fafc',
+                    border: '1px solid #86efac',
+                    padding: '16px',
+                    borderRadius: '14px',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: 0,
+                      color: '#b91c1c',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      textAlign: 'center',
+                      lineHeight: '1.4',
+                    }}
+                  >
                     {AVISO_ABONO_ROJO}
                   </p>
 
                   <div style={{ textAlign: 'center' }}>
-                    <p style={{ fontSize: '14px', color: '#14532d', fontWeight: '800', margin: '0 0 4px' }}>
-                      ¿Ya realizaste tu pago en Mercado Pago?
+                    <p style={{ fontSize: '13px', color: '#0f172a', fontWeight: '700', margin: '0 0 4px' }}>
+                      ¿Ya completaste el pago?
                     </p>
-                    <p style={{ fontSize: '12px', color: '#166534', margin: 0 }}>
-                      Presiona el botón de abajo para notificar y dejar tu cita pendiente de validación.
+                    <p style={{ fontSize: '12px', color: '#475569', margin: 0 }}>
+                      Registra tu cita como pendiente y notifica por WhatsApp.
                     </p>
                   </div>
 
@@ -886,25 +1109,19 @@ export function FormularioProfesional() {
                     disabled={submitting}
                     style={{
                       width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '10px',
-                      padding: '16px',
-                      borderRadius: '14px',
-                      background: '#22c55e',
+                      padding: '14px 16px',
+                      borderRadius: '12px',
+                      background: '#15803d',
                       color: '#ffffff',
-                      fontWeight: '800',
+                      fontWeight: '700',
                       border: 'none',
                       cursor: submitting ? 'not-allowed' : 'pointer',
                       opacity: submitting ? 0.7 : 1,
-                      fontSize: '15px',
-                      boxShadow: '0 8px 20px rgba(34, 197, 94, 0.35)',
-                      boxSizing: 'border-box'
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
                     }}
                   >
-                    <span style={{ fontSize: '18px' }}>💬</span>
-                    <span>{submitting ? 'Registrando cita...' : 'Ya pagué, enviar comprobante por WhatsApp'}</span>
+                    {submitting ? 'Registrando cita...' : 'Ya pagué, enviar comprobante por WhatsApp'}
                   </button>
                 </div>
               )}
@@ -915,16 +1132,16 @@ export function FormularioProfesional() {
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#64748b',
+                  color: '#475569',
                   fontSize: '13px',
                   cursor: 'pointer',
                   textDecoration: 'underline',
-                  fontWeight: '700',
+                  fontWeight: '600',
                   alignSelf: 'center',
-                  padding: '6px'
+                  padding: '6px',
                 }}
               >
-                ← Volver a la selección de horarios
+                Volver a la selección de horarios
               </button>
             </div>
           )}
